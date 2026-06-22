@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Swipe Detection</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f0f13;
+      color: #e8e8f0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    nav {
+      padding: 1rem 1.5rem;
+      background: #1a1a24;
+      border-bottom: 1px solid #2a2a38;
+    }
+    nav a {
+      color: #7b9cff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+    nav a:hover { text-decoration: underline; }
+
+    .page-header {
+      text-align: center;
+      padding: 1.5rem 1rem 1rem;
+    }
+    .page-header h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: #c8c8e0;
+    }
+    .page-header p {
+      color: #6b6b88;
+      font-size: 0.85rem;
+      margin-top: 0.3rem;
+    }
+
+    .zone-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 1rem 1.5rem;
+      gap: 1rem;
+    }
+
+    #zone {
+      width: 100%;
+      max-width: 480px;
+      flex: 1;
+      min-height: 260px;
+      background: #1a1a24;
+      border: 2px dashed #2e2e44;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      cursor: default;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      transition: border-color 0.15s, background 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #zone.active {
+      border-color: #7b9cff;
+      background: #1e1e2e;
+    }
+
+    .zone-hint {
+      color: #3d3d5c;
+      font-size: 0.9rem;
+      text-align: center;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    #zone.has-result .zone-hint { opacity: 0; }
+
+    .result-display {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+    #zone.has-result .result-display { opacity: 1; }
+
+    .arrow {
+      font-size: 4rem;
+      line-height: 1;
+      filter: drop-shadow(0 0 16px currentColor);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .result-label {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: #c8c8e0;
+    }
+
+    .fingers-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: #2a2a3e;
+      border-radius: 999px;
+      padding: 0.3rem 0.85rem;
+      font-size: 0.85rem;
+      color: #9898c0;
+    }
+    .fingers-badge .dots {
+      display: flex;
+      gap: 3px;
+    }
+    .fingers-badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #5a5a80;
+    }
+    .fingers-badge .dot.active {
+      background: #7b9cff;
+      box-shadow: 0 0 6px #7b9cff88;
+    }
+
+    .log {
+      width: 100%;
+      max-width: 480px;
+      background: #1a1a24;
+      border-radius: 14px;
+      border: 1px solid #2a2a38;
+      overflow: hidden;
+    }
+    .log-header {
+      padding: 0.6rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #4a4a68;
+      border-bottom: 1px solid #2a2a38;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .log-header button {
+      background: none;
+      border: none;
+      color: #4a4a68;
+      cursor: pointer;
+      font-size: 0.75rem;
+      padding: 0;
+    }
+    .log-header button:hover { color: #7b9cff; }
+    #log-list {
+      list-style: none;
+      max-height: 160px;
+      overflow-y: auto;
+      padding: 0.5rem 0;
+    }
+    #log-list li {
+      padding: 0.3rem 1rem;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      border-bottom: 1px solid #22223200;
+    }
+    #log-list li + li { border-top: 1px solid #2a2a3814; }
+    .log-arrow { font-size: 1rem; }
+    .log-text { color: #9898b8; flex: 1; }
+    .log-text strong { color: #c8c8e0; }
+    .log-time { color: #3d3d58; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+
+    .dir-up    { color: #60d4a0; }
+    .dir-down  { color: #f06a6a; }
+    .dir-left  { color: #7b9cff; }
+    .dir-right { color: #f0c06a; }
+  </style>
+</head>
+<body>
+  <nav><a href="index.html">&larr; Home</a></nav>
+
+  <div class="page-header">
+    <h1>Swipe Detection</h1>
+    <p>Detects direction and number of fingers (1–3)</p>
+  </div>
+
+  <div class="zone-wrapper">
+    <div id="zone">
+      <div class="zone-hint">Swipe here</div>
+      <div class="result-display">
+        <div id="arrow" class="arrow">&#8593;</div>
+        <div id="label" class="result-label">UP</div>
+        <div class="fingers-badge">
+          <div class="dots" id="dots">
+            <div class="dot" id="d1"></div>
+            <div class="dot" id="d2"></div>
+            <div class="dot" id="d3"></div>
+          </div>
+          <span id="fingers-text">1 finger</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="log">
+      <div class="log-header">
+        History
+        <button onclick="clearLog()">Clear</button>
+      </div>
+      <ul id="log-list"></ul>
+    </div>
+  </div>
+
+  <script>
+    const zone = document.getElementById('zone');
+    const arrow = document.getElementById('arrow');
+    const label = document.getElementById('label');
+    const fingersText = document.getElementById('fingers-text');
+    const dots = [document.getElementById('d1'), document.getElementById('d2'), document.getElementById('d3')];
+    const logList = document.getElementById('log-list');
+
+    const DIRECTIONS = {
+      up:    { arrow: '↑', label: 'UP',    cls: 'dir-up'    },
+      down:  { arrow: '↓', label: 'DOWN',  cls: 'dir-down'  },
+      left:  { arrow: '←', label: 'LEFT',  cls: 'dir-left'  },
+      right: { arrow: '→', label: 'RIGHT', cls: 'dir-right' },
+    };
+
+    const MIN_SWIPE_PX = 20;
+
+    let startTouches = [];
+    let maxFingers = 0;
+    let resetTimer = null;
+
+    function centroid(touches) {
+      let x = 0, y = 0;
+      for (const t of touches) { x += t.clientX; y += t.clientY; }
+      return { x: x / touches.length, y: y / touches.length };
+    }
+
+    zone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      startTouches = Array.from(e.touches);
+      maxFingers = e.touches.length;
+      zone.classList.add('active');
+      if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
+    }, { passive: false });
+
+    zone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (e.touches.length > maxFingers) maxFingers = e.touches.length;
+    }, { passive: false });
+
+    zone.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      if (e.touches.length > 0) return; // wait until all fingers lift
+
+      zone.classList.remove('active');
+
+      const end = centroid(Array.from(e.changedTouches));
+      const start = centroid(startTouches);
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+
+      if (Math.abs(dx) < MIN_SWIPE_PX && Math.abs(dy) < MIN_SWIPE_PX) {
+        maxFingers = 0;
+        return;
+      }
+
+      const dir = Math.abs(dx) > Math.abs(dy)
+        ? (dx > 0 ? 'right' : 'left')
+        : (dy > 0 ? 'down'  : 'up');
+
+      const count = Math.min(maxFingers, 3);
+      showResult(dir, count);
+      addLog(dir, count);
+
+      maxFingers = 0;
+      resetTimer = setTimeout(() => zone.classList.remove('has-result'), 3000);
+    }, { passive: false });
+
+    function showResult(dir, count) {
+      const d = DIRECTIONS[dir];
+      arrow.textContent = d.arrow;
+      arrow.className = 'arrow ' + d.cls;
+      label.textContent = d.label;
+      label.className = 'result-label ' + d.cls;
+
+      dots.forEach((dot, i) => {
+        dot.className = 'dot' + (i < count ? ' active' : '');
+      });
+      fingersText.textContent = count === 1 ? '1 finger' : count + ' fingers';
+
+      zone.classList.add('has-result');
+    }
+
+    function addLog(dir, count) {
+      const d = DIRECTIONS[dir];
+      const now = new Date();
+      const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <span class="log-arrow ${d.cls}">${d.arrow}</span>
+        <span class="log-text"><strong>${d.label}</strong> &mdash; ${count} ${count === 1 ? 'finger' : 'fingers'}</span>
+        <span class="log-time">${time}</span>
+      `;
+      logList.prepend(li);
+
+      while (logList.children.length > 20) logList.removeChild(logList.lastChild);
+    }
+
+    function clearLog() {
+      logList.innerHTML = '';
+    }
+  </script>
+</body>
+</html>
