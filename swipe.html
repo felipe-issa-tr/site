@@ -189,7 +189,6 @@
     const MIN_SWIPE_PX = 20;
     let startTouches = [];
     let maxFingers = 0;
-    let resetTimer = null;
 
     function centroid(touches) {
       let x = 0, y = 0;
@@ -202,7 +201,6 @@
       startTouches = Array.from(e.touches);
       maxFingers = e.touches.length;
       zone.classList.add('active');
-      if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
     }, { passive: false });
 
     zone.addEventListener('touchmove', (e) => {
@@ -234,7 +232,6 @@
       showResult(dir, count);
       addLog(dir, count);
       maxFingers = 0;
-      resetTimer = setTimeout(() => zone.classList.remove('has-result'), 3000);
     }, { passive: false });
 
     function showResult(dir, count) {
